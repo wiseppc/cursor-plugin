@@ -1,8 +1,8 @@
 {
   "name": "wiseppc",
   "displayName": "WisePPC",
-  "version": "0.3.1",
-  "description": "Amazon Ads PPC management and Seller Central analytics in Cursor. Analyze campaigns, search terms, ASINs, listings, Brand Store and Attribution, then submit bid, budget, keyword, listing and creative asset changes through WisePPC, approved by a person or sent directly as your connection's permissions decide.",
+  "version": "0.3.2",
+  "description": "Amazon Ads, Amazon Seller Central and eBay in Grok Build (formerly Cursor). Analyze campaigns, search terms, ASINs, listings, A+ content, Brand Store, Attribution and eBay Promoted Listings, then submit bid, budget, keyword, listing, A+ content, creative asset and eBay changes through WisePPC, approved by a person or sent directly as your connection's permissions decide.",
   "author": {
     "name": "Crystal Logistics Corp / WisePPC"
   },
@@ -22,7 +22,9 @@
     "listing",
     "attribution",
     "brand store",
-    "assets"
+    "assets",
+    "ebay",
+    "promoted listings"
   ],
   "category": "data-analytics",
   "skills": "./skills/",

@@ -1,11 +1,27 @@
 # Changelog
 
-All notable changes to the WisePPC Cursor plugin will be documented in this file.
+All notable changes to the WisePPC plugin for Grok Build (formerly Cursor) will be documented in this file.
 
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ---
+
+## [0.3.2] - 2026-12-22
+
+### Added
+
+- eBay: analyze Promoted Listings, listings, traffic, orders and finances, and submit Promoted Listings changes, listing changes and replies to buyer messages.
+- Amazon A+ content changes, submitting a Brand Store draft for publishing (always approved by a person), and Multi-Channel Fulfillment orders and shipments as datasets.
+- Six more guided runbooks: product profit, stock state, FBA top-up, reorder point, Amazon Brand Analytics Top Search Terms, and writing a clear note for the reviewer.
+
+### Changed
+
+- Cursor is now Grok Build, and the text uses the new name. The plugin folder and `~/.cursor/mcp.json` keep their names, so nothing changes in your setup.
+- The sign-in steps match the renamed app: open **Customize → MCPs** and select **Sign In** next to `wiseppc`. The switch for turning off the plugin's server, if you use an API key, is in the same place.
+- WisePPC starts with a free 30-day trial, no card needed; MCP is included. Seller Central or eBay also works without Amazon Ads.
+- The skills and rule match today's WisePPC tools: how datasets are listed, the `sort` format, change statuses, archived entities, and where to comment after a revision.
+- A seller listing delete waits for a person by default, and an owner can set it to direct.
 
 ## [0.3.1] - 2026-11-24
 

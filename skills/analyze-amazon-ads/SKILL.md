@@ -1,6 +1,6 @@
 ---
 name: analyze-amazon-ads
-description: Analyze Amazon Ads and seller data through WisePPC. Use for campaign, search-term, target and product performance, wasted spend, impression share, sales and traffic, fees and inventory, brand analytics, Brand Store, A+ content, Amazon Attribution, catalog health checks, full listing or catalog records, Multi-Channel Fulfillment orders, guided runbooks (search-term negation and harvesting, bid right-sizing, budget caps, out-of-stock spend), or "where should I focus?". Prefer structured query over raw SQL.
+description: Analyze Amazon Ads, seller and eBay data through WisePPC. Use for campaign, search-term, target and product performance, wasted spend, impression share, sales and traffic, fees and inventory, brand analytics, Brand Store, A+ content, Amazon Attribution, catalog health checks, full listing or catalog records, Multi-Channel Fulfillment orders, eBay Promoted Listings, listings, traffic, orders and finances, guided runbooks (search-term negation and harvesting, bid right-sizing, budget caps, out-of-stock spend), or "where should I focus?". Prefer structured query over raw SQL.
 ---
 
 # Analyze Amazon Ads
@@ -12,13 +12,14 @@ description: Analyze Amazon Ads and seller data through WisePPC. Use for campaig
 - Seller analytics: sales & traffic, economics, transactions, inventory, fees, returns, reimbursements, brand analytics
 - Health checks, listing issues, or "where should I focus?" questions
 - Brand Store traffic, A+ content, Amazon Attribution links, or current campaign settings
+- eBay Promoted Listings, listings, traffic, orders, returns or finances
 - A whole Amazon listing or catalog record (see "Whole Listing and Catalog Records")
 
 ## Before You Start
 
 Call `get_session_context` **once** at session start if you have not already. With no arguments it returns the connected accounts with their `target` ids, the connection's permissions (`key_grants`) and preferences; with an Ads `target` it returns that profile's primer (pending changes, recent changes, benchmarks, runbooks, data gotchas). Refresh preferences with `get_session_context(section="preferences")`; do not repeat the full call mid-session.
 
-Every data tool takes a `target` from that answer: an `amazon_ads` target (`amazon_ads:<ads account>:<profile id>`) for Ads data, an `amazon_sp` target (`amazon_sp:<seller id>:<marketplace id>`) for seller data.
+Every data tool takes a `target` from that answer: an `amazon_ads` target (`amazon_ads:<ads account>:<profile id>`) for Ads data, an `amazon_sp` target (`amazon_sp:<seller id>:<marketplace id>`) for seller data, an `ebay` target (`ebay:<account id>:<marketplace id>`) for eBay data.
 
 ## Query Best Practices
 
@@ -26,13 +27,15 @@ Every data tool takes a `target` from that answer: an `amazon_ads` target (`amaz
 
 The structured `query` tool is preferred over raw SQL `run_sql`. A rejected `query` returns the legal vocabulary so you can self-correct:
 
-1. **`describe(kind="datasets")`** — the index of datasets (id, domain, grain; a snapshot dataset has no time series). Dataset families:
+1. **`describe(kind="datasets")`** — the domains (`ads`, `seller`, `ebay` and so on). Add `category=<domain>` for the datasets in one, or use `describe(search="...")` to find a field or dataset. A snapshot dataset has no time series. Dataset families:
    - **Ads performance:** `ads_performance`, `searchterm` (customer search terms), `product_performance`, `conversion_performance`
    - **Ads entities (current settings):** `ads_structure` (every level, from portfolio to target, in one place), `ads_negatives`, plus `ads_change_history`. The per-level datasets `ads_campaigns`, `ads_ad_groups`, `ads_targets`, `ads_ads` and `ads_portfolios` still answer and are what the runbooks use
    - **Ads reach & off-Amazon:** `top_of_search_impression_share`, `search_impression_share`, Amazon Attribution (`amazon_attribution*`)
    - **Ads products:** `product_selector`, `product_selector_history`
    - **Brand health & Brand Store:** `amazon_brand_metrics*`, `amazon_brand_store*` — where your account has them
    - **Seller:** `sales_traffic`, `economics`, `transaction_ledger`, `consolidated_inventory`, `listing_item`, `cogs`, `fba_returns`, `monthly_storage_fees`, `long_term_storage_fees`, `reimbursements`, `customer_review_topics`, and Brand Analytics (`brand_search_query`, `brand_search_catalog`, `brand_market_basket`, `brand_repeat_purchase`)
+   - **Multi-Channel Fulfillment:** `mcf_orders`, `mcf_shipments`
+   - **eBay:** Promoted Listings (`ebay_campaigns`, `ebay_campaign_performance`, `ebay_ad_performance`, `ebay_keyword_performance`, `ebay_search_query_performance`), listings and traffic (`ebay_listings`, `ebay_traffic`, `ebay_listing_traffic`), orders (`ebay_orders`, `ebay_order_line_items`), finances (`ebay_finance_transactions`, `ebay_payouts`) and returns (`ebay_returns`)
 
    The live index is the authority; trust it over this list.
 
@@ -42,7 +45,7 @@ The structured `query` tool is preferred over raw SQL `run_sql`. A rejected `que
    - Segments are breakdowns that **fan rows out**; attributes only label rows at the existing grain
 
 3. **`query`** with:
-   - `dataset`, plus a `target`: an `amazon_ads` target for Ads datasets, an `amazon_sp` target for seller datasets
+   - `dataset`, plus a `target`: an `amazon_ads` target for Ads datasets, an `amazon_sp` target for seller datasets, an `ebay` target for eBay datasets
    - `time_range` — required `{start, end}` as ISO dates (`YYYY-MM-DD`), clamped to the account's available data
    - `metrics` — what to measure (e.g., `impressions`, `clicks`, `sales`, `acos`); ratios are computed after aggregation, never average them yourself
    - `dimensions` — how to group (e.g., `campaign_name`, `targeting_type`, `asin`)
@@ -50,7 +53,7 @@ The structured `query` tool is preferred over raw SQL `run_sql`. A rejected `que
    - `filters` — narrow the scope on dimensions, before aggregation (e.g., `{field: 'campaign_name', op: '=', value: 'Brand Defense'}`)
    - `having` — filter on metrics after aggregation (metrics are not filtered in `filters`)
    - `compare: "previous_period"` — adds `<metric>_prev` and `<metric>_delta` (total granularity only)
-   - `sort`, `limit` (default 100, clamped to the credential's maximum) and `offset` for paging
+   - `sort` (a list of `{field, dir}`, with `dir` `asc` or `desc`), `limit` (default 100, clamped to the credential's maximum) and `offset` for paging
    - `format` (`compact`, `json`, `csv`, `tsv`) and `round` shape the output
 
 ### Dataset Gotchas Worth Knowing
@@ -77,12 +80,12 @@ The structured `query` tool is preferred over raw SQL `run_sql`. A rejected `que
 ### Brand Store, A+ Content, Attribution
 
 - **Brand Store traffic:** `describe(kind="datasets")` for `amazon_brand_store*` (page views, visits, sources, ASINs). To read one page's content, find its id with `query` on `amazon_brand_store_page_snapshot`, then call `get_entities` with the profile's `target`, `entity="brand_store_page"` and `ids` with the page id. It reads a nightly snapshot of the draft, not the live page.
-- **A+ Content:** `get_marketplace_data` with `resource="aplus_content"`, an `amazon_sp` target and `action` `search`, `get` or `asins`. Read-only. Some documents (for example Premium A+) have no stored body.
+- **A+ Content:** `get_marketplace_data` with `resource="aplus_content"`, an `amazon_sp` target and `action` `search`, `get` or `asins`. To change a document, use **propose-ad-changes** (`sp.aplus.*`). Some documents (for example Premium A+) have no stored body.
 - **Amazon Attribution:** `get_report(report="attribution_link")` with an Ads `target` lists enrolment and publishers; add an `asin` to get tracked product URLs. It never enrols an advertiser.
 
 ### When to Use Raw SQL (`run_sql`)
 
-`run_sql` is an escape hatch. It reads Ads-profile data the connection can already read. Call `describe(kind="tables")` first for the tables, columns, and rules. Use it **only** when `query` cannot express the ask:
+`run_sql` is an escape hatch. It reads the Ads, seller and eBay data the connection can already read. Call `describe(kind="tables")` first for the tables, columns, and rules. Use it **only** when `query` cannot express the ask:
 
 - Cross-table joins (e.g., combining ads and seller datasets)
 - Window functions (e.g., `LAG`, `LEAD`, `ROW_NUMBER`)
@@ -94,12 +97,13 @@ Always include a comment explaining why `query` was insufficient.
 
 - **Ads datasets** need an `amazon_ads` target (from `get_session_context`)
 - **Seller datasets** need an `amazon_sp` target (seller id and marketplace id, from `get_session_context`)
+- **eBay datasets** need an `ebay` target (account id and marketplace id, from `get_session_context`)
 - **KDP accounts** have ads only — skip seller datasets if Seller Central is not connected
 
 ## Currency & Data Interpretation
 
 - **Currency is native:** All money values are in the profile's native currency (e.g., `USD`, `GBP`, `CAD`). Do not convert or mix currencies across profiles.
-- **`report_status` of `NOT_STARTED`** does not mean there is no data. Check actual data coverage with `describe(kind="datasets", id=<dataset>)`.
+- **Check data coverage** before you say there is no data: `describe(kind="datasets", id=<dataset>)`.
 - **Seller vs KDP distinction:**
   - **Seller:** Ads + Seller Central datasets (full analytics, including listing health)
   - **KDP:** Ads only (no Seller Central datasets available)
@@ -114,7 +118,7 @@ MCP tool results are size-capped. For a complete Amazon-shaped listing or catalo
 
 ## Multi-Channel Fulfillment
 
-Multi-Channel Fulfillment (MCF) orders carry buyer details, so reading them needs the connection's personal-data opt-in (`key_grants.personal_data`). They are available over the REST API only (`GET /sp/fulfillment/outbound/2026-07-04/orders`; pass the `x-wiseppc-seller-id` header if more than one seller is connected). If the opt-in is off, tell the user what to widen. Cancelling an MCF order is a change: see **propose-ad-changes**.
+Multi-Channel Fulfillment (MCF) orders are in the `mcf_orders` dataset and their packages and tracking in `mcf_shipments` (`amazon_sp` target). An MCF order has no marketplace: the same rows return under every marketplace of the seller's region, so never add counts across marketplaces. The buyer's name and address are in `mcf_order_destinations`, which needs the connection's personal-data opt-in (`key_grants.personal_data`). If the opt-in is off, tell the user what to widen. Cancelling an MCF order is a change: see **propose-ad-changes**.
 
 ## Runbooks
 
@@ -139,6 +143,11 @@ Multi-Channel Fulfillment (MCF) orders carry buyer details, so reading them need
 - `oos_spend_detection` and `stock_flip_waste`: what is being spent on out-of-stock or ineligible products, now and historically?
 - `sb_new_to_brand_analysis`: how do Sponsored Brands new-to-brand campaigns perform?
 - `sd_device_environment` and `sd_supply_os_analysis`: how does Sponsored Display perform by device, environment, supply source and operating system?
+- `economics_pnl_analysis`: what did each product earn after fees?
+- `inventory_stock_state`: how much stock is there, and how long will it last?
+- `awd_to_fba_topup` and `reorder_point`: is it time to move stock to FBA or to order more?
+- `brand_top_search_terms`: what do shoppers search for in a niche (Amazon Brand Analytics Top Search Terms)?
+- `writing_rationale`: how to write a clear note for the person who reviews a change
 
 **Read the runbook before writing its queries**; it names the datasets, thresholds and traps.
 
@@ -172,7 +181,7 @@ Multi-Channel Fulfillment (MCF) orders carry buyer details, so reading them need
 
 ## When to Propose Changes
 
-**Do not propose Amazon writes from this skill.** That is `propose-ad-changes`.
+**Do not propose Amazon or eBay writes from this skill.** That is `propose-ad-changes`.
 
 If analysis points at a concrete action (pause/enable, bid change, budget adjustment, negative keyword, etc.), switch to the **propose-ad-changes** skill and use `submit_mutation`.
 
