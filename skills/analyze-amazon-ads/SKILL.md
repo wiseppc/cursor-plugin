@@ -1,6 +1,6 @@
 ---
 name: analyze-amazon-ads
-description: Analyze Amazon Ads, seller and eBay data through WisePPC. Use for campaign, search-term, target and product performance, wasted spend, impression share, sales and traffic, fees and inventory, brand analytics, Brand Store, A+ content, Amazon Attribution, catalog health checks, full listing or catalog records, Multi-Channel Fulfillment orders, eBay Promoted Listings, listings, traffic, orders and finances, guided runbooks (search-term negation and harvesting, bid right-sizing, budget caps, out-of-stock spend), or "where should I focus?". Prefer structured query over raw SQL.
+description: Analyze Amazon Ads, seller, eBay and Walmart (US) data through WisePPC. Use for campaign, search-term, target and product performance, wasted spend, impression share, sales and traffic, fees and inventory, brand analytics, Brand Store, A+ content, Amazon Attribution, catalog health checks, full listing or catalog records, Multi-Channel Fulfillment orders, eBay Promoted Listings, listings, traffic, orders and finances, Walmart items, inventory, orders and seller performance, guided runbooks (search-term negation and harvesting, bid right-sizing, budget caps, out-of-stock spend), or "where should I focus?". Prefer structured query over raw SQL.
 ---
 
 # Analyze Amazon Ads
@@ -13,13 +13,14 @@ description: Analyze Amazon Ads, seller and eBay data through WisePPC. Use for c
 - Health checks, listing issues, or "where should I focus?" questions
 - Brand Store traffic, A+ content, Amazon Attribution links, or current campaign settings
 - eBay Promoted Listings, listings, traffic, orders, returns or finances
+- Walmart items, listing quality, item performance, inventory, orders, returns or seller performance
 - A whole Amazon listing or catalog record (see "Whole Listing and Catalog Records")
 
 ## Before You Start
 
 Call `get_session_context` **once** at session start if you have not already. With no arguments it returns the connected accounts with their `target` ids, the connection's permissions (`key_grants`) and preferences; with an Ads `target` it returns that profile's primer (pending changes, recent changes, benchmarks, runbooks, data gotchas). Refresh preferences with `get_session_context(section="preferences")`; do not repeat the full call mid-session.
 
-Every data tool takes a `target` from that answer: an `amazon_ads` target (`amazon_ads:<ads account>:<profile id>`) for Ads data, an `amazon_sp` target (`amazon_sp:<seller id>:<marketplace id>`) for seller data, an `ebay` target (`ebay:<account id>:<marketplace id>`) for eBay data.
+Every data tool takes a `target` from that answer: an `amazon_ads` target (`amazon_ads:<ads account>:<profile id>`) for Ads data, an `amazon_sp` target (`amazon_sp:<seller id>:<marketplace id>`) for seller data, an `ebay` target (`ebay:<account id>:<marketplace id>`) for eBay data, a `walmart` target (`walmart:<account id>`) for Walmart data.
 
 ## Query Best Practices
 
@@ -27,7 +28,7 @@ Every data tool takes a `target` from that answer: an `amazon_ads` target (`amaz
 
 The structured `query` tool is preferred over raw SQL `run_sql`. A rejected `query` returns the legal vocabulary so you can self-correct:
 
-1. **`describe(kind="datasets")`** — the domains (`ads`, `seller`, `ebay` and so on). Add `category=<domain>` for the datasets in one, or use `describe(search="...")` to find a field or dataset. A snapshot dataset has no time series. Dataset families:
+1. **`describe(kind="datasets")`** — the domains (`ads`, `seller`, `ebay`, `walmart` and so on). Add `category=<domain>` for the datasets in one, or use `describe(search="...")` to find a field or dataset. A snapshot dataset has no time series. Dataset families:
    - **Ads performance:** `ads_performance`, `searchterm` (customer search terms), `product_performance`, `conversion_performance`
    - **Ads entities (current settings):** `ads_structure` (every level, from portfolio to target, in one place), `ads_negatives`, plus `ads_change_history`. The per-level datasets `ads_campaigns`, `ads_ad_groups`, `ads_targets`, `ads_ads` and `ads_portfolios` still answer and are what the runbooks use
    - **Ads reach & off-Amazon:** `top_of_search_impression_share`, `search_impression_share`, Amazon Attribution (`amazon_attribution*`)
@@ -36,6 +37,7 @@ The structured `query` tool is preferred over raw SQL `run_sql`. A rejected `que
    - **Seller:** `sales_traffic`, `economics`, `transaction_ledger`, `consolidated_inventory`, `listing_item`, `cogs`, `fba_returns`, `monthly_storage_fees`, `long_term_storage_fees`, `reimbursements`, `customer_review_topics`, and Brand Analytics (`brand_search_query`, `brand_search_catalog`, `brand_market_basket`, `brand_repeat_purchase`)
    - **Multi-Channel Fulfillment:** `mcf_orders`, `mcf_shipments`
    - **eBay:** Promoted Listings (`ebay_campaigns`, `ebay_campaign_performance`, `ebay_ad_performance`, `ebay_keyword_performance`, `ebay_search_query_performance`), listings and traffic (`ebay_listings`, `ebay_traffic`, `ebay_listing_traffic`), orders (`ebay_orders`, `ebay_order_line_items`), finances (`ebay_finance_transactions`, `ebay_payouts`) and returns (`ebay_returns`)
+   - **Walmart (US):** items and listing quality (`walmart_items`, `walmart_item_content`, `walmart_listing_quality`), daily item performance (`walmart_item_performance`), inventory (`walmart_inventory`), orders (`walmart_orders`, `walmart_order_lines`), returns and cancellations (`walmart_returns`, `walmart_cancellations`), seller performance (`walmart_performance`, `walmart_performance_orders`), search insights (`walmart_search_insights`) and pricing incentives (`walmart_price_incentives`). Walmart advertising, WFS inbound shipments and shipping labels are not included
 
    The live index is the authority; trust it over this list.
 
@@ -45,7 +47,7 @@ The structured `query` tool is preferred over raw SQL `run_sql`. A rejected `que
    - Segments are breakdowns that **fan rows out**; attributes only label rows at the existing grain
 
 3. **`query`** with:
-   - `dataset`, plus a `target`: an `amazon_ads` target for Ads datasets, an `amazon_sp` target for seller datasets, an `ebay` target for eBay datasets
+   - `dataset`, plus a `target`: an `amazon_ads` target for Ads datasets, an `amazon_sp` target for seller datasets, an `ebay` target for eBay datasets, a `walmart` target for Walmart datasets
    - `time_range` — required `{start, end}` as ISO dates (`YYYY-MM-DD`), clamped to the account's available data
    - `metrics` — what to measure (e.g., `impressions`, `clicks`, `sales`, `acos`); ratios are computed after aggregation, never average them yourself
    - `dimensions` — how to group (e.g., `campaign_name`, `targeting_type`, `asin`)
@@ -85,7 +87,7 @@ The structured `query` tool is preferred over raw SQL `run_sql`. A rejected `que
 
 ### When to Use Raw SQL (`run_sql`)
 
-`run_sql` is an escape hatch. It reads the Ads, seller and eBay data the connection can already read. Call `describe(kind="tables")` first for the tables, columns, and rules. Use it **only** when `query` cannot express the ask:
+`run_sql` is an escape hatch. It reads the Ads, seller, eBay and Walmart data the connection can already read. Call `describe(kind="tables")` first for the tables, columns, and rules. Use it **only** when `query` cannot express the ask:
 
 - Cross-table joins (e.g., combining ads and seller datasets)
 - Window functions (e.g., `LAG`, `LEAD`, `ROW_NUMBER`)
@@ -98,6 +100,7 @@ Always include a comment explaining why `query` was insufficient.
 - **Ads datasets** need an `amazon_ads` target (from `get_session_context`)
 - **Seller datasets** need an `amazon_sp` target (seller id and marketplace id, from `get_session_context`)
 - **eBay datasets** need an `ebay` target (account id and marketplace id, from `get_session_context`)
+- **Walmart datasets** need a `walmart` target (account id, from `get_session_context`). One account is one market with one currency. Performance scores and search ranks are daily snapshots: compare days, never add them up
 - **KDP accounts** have ads only — skip seller datasets if Seller Central is not connected
 
 ## Currency & Data Interpretation
@@ -118,7 +121,7 @@ MCP tool results are size-capped. For a complete Amazon-shaped listing or catalo
 
 ## Multi-Channel Fulfillment
 
-Multi-Channel Fulfillment (MCF) orders are in the `mcf_orders` dataset and their packages and tracking in `mcf_shipments` (`amazon_sp` target). An MCF order has no marketplace: the same rows return under every marketplace of the seller's region, so never add counts across marketplaces. The buyer's name and address are in `mcf_order_destinations`, which needs the connection's personal-data opt-in (`key_grants.personal_data`). If the opt-in is off, tell the user what to widen. Cancelling an MCF order is a change: see **propose-ad-changes**.
+Multi-Channel Fulfillment (MCF) orders are in the `mcf_orders` dataset and their packages and tracking in `mcf_shipments` (`amazon_sp` target). An MCF order has no marketplace: the same rows return under every marketplace of the seller's region, so never add counts across marketplaces. The buyer's name and address are in `mcf_order_destinations`, which needs personal data turned on for the connection (`key_grants.personal_data`). If it is off, tell the user that an owner or admin can turn it on. Cancelling an MCF order is a change: see **propose-ad-changes**.
 
 ## Runbooks
 
@@ -181,11 +184,11 @@ Multi-Channel Fulfillment (MCF) orders are in the `mcf_orders` dataset and their
 
 ## When to Propose Changes
 
-**Do not propose Amazon or eBay writes from this skill.** That is `propose-ad-changes`.
+**Do not propose Amazon, eBay or Walmart writes from this skill.** That is `propose-ad-changes`.
 
 If analysis points at a concrete action (pause/enable, bid change, budget adjustment, negative keyword, etc.), switch to the **propose-ad-changes** skill and use `submit_mutation`.
 
 ## Security Reminders
 
 - **Never** echo API keys, REST tokens, Bearer tokens, or `wpp_ak_*` secrets in query results, chat, or logs.
-- Customer data (emails, phone numbers, comments) is the user's own: show what they ask for. The credential's opt-ins decide what arrives. Keep it out of queue rationales, comments and public posts.
+- Customer data (emails, phone numbers, comments) is the user's own: show what they ask for. The connection's personal-data setting decides what arrives. Keep it out of queue rationales, comments and public posts.

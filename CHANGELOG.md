@@ -7,6 +7,18 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ---
 
+## [0.3.3] - 2026-12-22
+
+### Added
+
+- Walmart (US): analyze items and listing quality, item performance, inventory, orders, returns, cancellations, seller performance, search insights and pricing incentives. Walmart advertising, WFS inbound shipments and shipping labels are not included.
+- Walmart (US) changes: items, prices, inventory, lag times, orders and returns. By default each one waits for a person's approval in WisePPC.
+
+### Changed
+
+- Correction: submitting a Brand Store draft for publishing waits for a person's approval by default, and an owner or admin can change that.
+- Correction: access to buyers' and customers' personal data starts on when a business owner or admin signs in, and off for other members and new API keys. An owner or admin can turn it on or off in WisePPC.
+
 ## [0.3.2] - 2026-12-22
 
 ### Added

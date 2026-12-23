@@ -14,7 +14,7 @@ alwaysApply: true
 ## Session Start
 
 - Call `get_session_context` **once** at session start, with no arguments, before analyzing or submitting changes. It returns the business, the connected accounts with their `target` ids, the connection's permissions (`key_grants`) and saved preferences.
-- Pass a `target` from that answer to every other tool. The form is `kind:account[:unit]`: `amazon_ads:<ads account>:<profile id>` for an Ads profile, `amazon_sp:<seller id>:<marketplace id>` for a seller marketplace, `ebay:<account id>:<marketplace id>` for an eBay account.
+- Pass a `target` from that answer to every other tool. The form is `kind:account[:unit]`: `amazon_ads:<ads account>:<profile id>` for an Ads profile, `amazon_sp:<seller id>:<marketplace id>` for a seller marketplace, `ebay:<account id>:<marketplace id>` for an eBay account, `walmart:<account id>` for a Walmart (US) account.
 - For one Ads profile's primer (pending changes, recent changes, benchmarks, runbooks, data gotchas), call `get_session_context` with that profile's `target`.
 - `get_session_context(section="accounts")` pages through every account; `section="preferences"` refreshes preferences; `section="grants"` shows each unit's write operations and modes. Do **not** repeat the full call mid-session.
 - Apply user preferences silently — do not announce them unless the user asks.
@@ -22,12 +22,12 @@ alwaysApply: true
 ## Data Query Best Practices
 
 - **Prefer structured `query`** over raw `run_sql`:
-  1. `describe(kind="datasets")` — the domains (`ads`, `seller`, `ebay` and so on); add `category=<domain>` for its datasets, or use `describe(search="...")`
+  1. `describe(kind="datasets")` — the domains (`ads`, `seller`, `ebay`, `walmart` and so on); add `category=<domain>` for its datasets, or use `describe(search="...")`
   2. `describe(kind="datasets", id=<dataset>)` — metrics, segments, grain, time coverage, gotchas (`expand` returns full entries for named fields)
   3. `query` — build structured queries with `target`, `time_range`, `metrics`, `dimensions`, `granularity`, `filters`, `having`, `sort`, `compare`
 - Customer **search terms** live in the `searchterm` dataset. Do not look for them in `ads_olap`.
-- Raw SQL via `run_sql` is an escape hatch: use it **only** when `query` cannot express the ask (cross-table joins, window functions, arrays); call `describe(kind="tables")` first to see the tables, columns and rules. It reads the Ads, seller and eBay data the connection can already read.
-- Ads datasets take an `amazon_ads` target; seller datasets take an `amazon_sp` target; eBay datasets take an `ebay` target.
+- Raw SQL via `run_sql` is an escape hatch: use it **only** when `query` cannot express the ask (cross-table joins, window functions, arrays); call `describe(kind="tables")` first to see the tables, columns and rules. It reads the Ads, seller, eBay and Walmart data the connection can already read.
+- Ads datasets take an `amazon_ads` target; seller datasets take an `amazon_sp` target; eBay datasets take an `ebay` target; Walmart datasets take a `walmart` target.
 - **KDP accounts** have ads only — skip seller datasets if Seller Central is not connected. **Vendor** accounts (1P) have no Seller Central either: seller datasets, A+ content, listings and product type definitions do not apply to them. `get_session_context(section="accounts")` returns each profile's `account_type`.
 - To see current entity settings, use `get_entities` (`entity`: `campaign_settings`, `campaign_details`, or `campaigns`, `ad_groups`, `ads`, `targets`, `portfolios`, `assets` for Amazon Ads API objects).
 
@@ -43,7 +43,7 @@ alwaysApply: true
 
 ## Writes & Changes
 
-- **Ads writes** go only through `submit_mutation` (including `ads.*.create` / `ads.*.delete`, built campaign, ad group, ads, then targets; deletes cannot be undone). **Seller listing edits and deletes** (`sp.listings.patch` / `delete`) also go through `submit_mutation`, with one `sku` or `items` (1 to 100). Only a whole-listing **PUT** (`sp.listings.put`: create a SKU or replace a listing) is REST-only: `submit_mutation` refuses it with `use_the_listings_route`, which names the route, and `x-wiseppc-reason` carries the rationale there. **eBay changes** (`ebay.ads.mutation` for Promoted Listings, `ebay.listings.mutation`, `ebay.messages.mutation` for message replies) and **A+ content** (`sp.aplus.*`) go through `submit_mutation` too. **Never** call Amazon's or eBay's write APIs directly.
+- **Ads writes** go only through `submit_mutation` (including `ads.*.create` / `ads.*.delete`, built campaign, ad group, ads, then targets; deletes cannot be undone). **Seller listing edits and deletes** (`sp.listings.patch` / `delete`) also go through `submit_mutation`, with one `sku` or `items` (1 to 100). Only a whole-listing **PUT** (`sp.listings.put`: create a SKU or replace a listing) is REST-only: `submit_mutation` refuses it with `use_the_listings_route`, which names the route, and `x-wiseppc-reason` carries the rationale there. **eBay changes** (`ebay.ads.mutation` for Promoted Listings, `ebay.listings.mutation`, `ebay.messages.mutation` for message replies) and **A+ content** (`sp.aplus.*`) go through `submit_mutation` too. **Walmart changes** (`walmart.*`) go through `submit_mutation` as well. **Never** call Amazon's, eBay's or Walmart's write APIs directly.
 - **The connection's permissions decide** how each write is handled, for a sign-in (OAuth) connection and an API key alike. By default every write on what the connection can read is **gated**: a person approves it in WisePPC before anything is sent. An owner or admin can set one operation to **direct** (queued and sent without review) or **off** in **AI Integration → Connections & Permissions**. `submit_mutation` cannot ask; a request naming `mode` is refused (`mode_not_accepted`). Ops in one call that resolve to different modes answer `split_request` — send them separately.
 - **Approving is human-only.** You cannot approve a change.
 - **Before submitting:**
@@ -65,7 +65,7 @@ alwaysApply: true
   - Cancelling a revision does not clear the failure; only a person can dismiss it. Stop and tell the user on `already_revised`
 
 - **Multi-Channel Fulfillment cancel** (`sp.fulfillment.cancel`) stops a real shipment and cannot be undone. It waits for a person's approval unless the connection holds it as direct. Confirm with the user before submitting.
-- Personal data (buyer and customer names, emails, phones, addresses, including Multi-Channel Fulfillment orders) is the one opt-in on a connection: `key_grants.personal_data` says whether it is on.
+- Personal data (buyer and customer names, emails, phones, addresses, including Multi-Channel Fulfillment orders) has its own switch on a connection: `key_grants.personal_data` says whether it is on. It starts on when a business owner or admin signs in, and off for other members and for new API keys; an owner or admin can change it in WisePPC.
 
 ## Catalog, Content & Attribution
 

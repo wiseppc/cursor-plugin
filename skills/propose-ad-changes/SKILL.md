@@ -1,6 +1,6 @@
 ---
 name: propose-ad-changes
-description: Submit Amazon and eBay changes through WisePPC. Use when analysis points at pause/enable, bid, budget, negatives, bid strategy, creating or deleting campaigns, ad groups, ads, targets or portfolios, automation rules, Brand Store page ASINs, A+ content, creative assets, eBay Promoted Listings, eBay listings or replies to eBay buyers, seller listing edits (title, bullets, price, quantity, create, delete) or a Multi-Channel Fulfillment cancel, or when a submitted change failed and needs fixing. By default every change waits for a person's approval in WisePPC; the connection's permissions decide whether one is sent directly instead.
+description: Submit Amazon, eBay and Walmart (US) changes through WisePPC. Use when analysis points at pause/enable, bid, budget, negatives, bid strategy, creating or deleting campaigns, ad groups, ads, targets or portfolios, Amazon Ads rules, Brand Store page ASINs, A+ content, creative assets, eBay Promoted Listings, eBay listings or replies to eBay buyers, Walmart items, prices, inventory, orders or returns, seller listing edits (title, bullets, price, quantity, create, delete) or a Multi-Channel Fulfillment cancel, or when a submitted change failed and needs fixing. By default every change waits for a person's approval in WisePPC; the connection's permissions decide whether one is sent directly instead.
 ---
 
 # Propose Ad Changes
@@ -13,12 +13,13 @@ description: Submit Amazon and eBay changes through WisePPC. Use when analysis p
 - Change budgets (daily campaign budgets)
 - Add negative keywords or negative product targets
 - Update bid strategies or placement adjustments
-- Create, update, attach or detach Ads automation rules (`ads.rules.*`)
+- Create, update, attach or detach Amazon Ads rules (`ads.rules.*`)
 - Create or delete campaigns, ad groups, ads, targets, or create and update portfolios
 - Edit the ASINs on a Brand Store page draft, or upload a creative asset
 - Edit a seller listing (title, bullets, description, price, quantity), create or delete a listing
 - Create, update or submit A+ content
 - Change eBay Promoted Listings or eBay listings, or reply to an eBay buyer message
+- Change Walmart items, prices, inventory or lag times, or act on Walmart orders or returns
 - Cancel a Multi-Channel Fulfillment order
 - Fix a change that failed (see "Fix a Failed Change")
 
@@ -26,7 +27,7 @@ description: Submit Amazon and eBay changes through WisePPC. Use when analysis p
 
 Changes follow the connection's permissions, for a sign-in (OAuth) connection and an API key alike. Each write operation is one of:
 
-- **gated** (the default for every write on what the connection reads) — a person approves it in the WisePPC webapp; nothing is sent to Amazon or eBay until then,
+- **gated** (the default for every write on what the connection reads) — a person approves it in the WisePPC webapp; nothing is sent to Amazon, eBay or Walmart until then,
 - **direct** — queued and sent **without review**, only where an owner or admin set that operation to direct, or
 - **off** — refused.
 
@@ -42,7 +43,7 @@ Explain the actual path to the user without promising that every change waits fo
 
 3. **Call `describe(kind="operations")`** for the live operations and request schemas. Pass `id` (e.g., `ads.campaigns.update`) to inspect one operation's `request_schema` and examples. Without `id` it also returns guides for rules, failures, Brand Store and assets.
 
-4. **Changes go through `submit_mutation`**, including seller listing edits and deletes. Only a whole-listing PUT goes through the WisePPC REST listings route (see "Seller Listing Writes"), which queues it the same way. Never call Amazon's or eBay's write APIs directly.
+4. **Changes go through `submit_mutation`**, including seller listing edits and deletes. Only a whole-listing PUT goes through the WisePPC REST listings route (see "Seller Listing Writes"), which queues it the same way. Never call Amazon's, eBay's or Walmart's write APIs directly.
 
 5. **Required fields:**
    - `operation` — from `describe(kind="operations")` (e.g., `ads.campaigns.update`, `ads.targets.update`)
@@ -172,10 +173,11 @@ When a change failed (for example Amazon rejected it) and the row has `can_revis
 
 All go through the same `submit_mutation` flow and the same permissions. Ask `describe(kind="operations")` for the exact request shape; its guides explain each.
 
-- **Automation rules** (`ads.rules.create`, `update`, `set_state`, `attach`, `detach`, `delete`): the request names a rule `family`, the `rule`, and `entity_ids` as strings. The response shows a `rule_impact` preview (which entities the rule affects); a rule attached to several campaigns changes all of them. A bid that a rule controls is refused with `bid_controlled_by_rule`: change the rule or detach it instead of the bid.
-- **Brand Store page ASINs** (`ads.brand_store.update_page_asins`): read the page with `get_entities(entity="brand_store_page")`, copy each edit's `path` and `widgetTag` from `wiseppc.asinLists`, and send the **full** new ASIN list for that field (replace, not patch), one page per change. It edits the page **draft**; shoppers see nothing until the draft is published. `ads.brand_store.submit_publish` sends the **whole** draft to Amazon for review, including changes made outside WisePPC. It always waits for a person's approval and cannot be withdrawn. If the page changed since you read it (`page_changed`, `widget_moved`), re-read and resubmit.
+- **Amazon Ads rules** (`ads.rules.create`, `update`, `set_state`, `attach`, `detach`, `delete`): the request names a rule `family`, the `rule`, and `entity_ids` as strings. The response shows a `rule_impact` summary (which entities the rule affects); a rule attached to several campaigns changes all of them. A bid that a rule controls is refused with `bid_controlled_by_rule`: change the rule or detach it instead of the bid.
+- **Brand Store page ASINs** (`ads.brand_store.update_page_asins`): read the page with `get_entities(entity="brand_store_page")`, copy each edit's `path` and `widgetTag` from `wiseppc.asinLists`, and send the **full** new ASIN list for that field (replace, not patch), one page per change. It edits the page **draft**; shoppers see nothing until the draft is published. `ads.brand_store.submit_publish` sends the **whole** draft to Amazon for review, including changes made outside WisePPC. By default it waits for a person's approval; an owner or admin can change that. It cannot be withdrawn, so confirm with the user first. If the page changed since you read it (`page_changed`, `widget_moved`), re-read and resubmit.
 - **A+ content** (`sp.aplus.create`, `update`, `set_asins`, `submit`, `suspend`, plus image and video uploads), for Brand Registry brand owners: read the document with `get_marketplace_data(resource="aplus_content")` first. Send the next step only after the previous one shows `executed`. Documents cannot be deleted.
 - **eBay:** see "eBay Changes".
+- **Walmart:** see "Walmart Changes".
 - **Creative assets** (`ads.assets.create`, `ads.assets.version`): read the library with `get_entities(entity="assets")` first; an existing asset is a `version`, not a new `create`. They wait for a person's approval unless the connection holds them as direct. An asset is visible to every profile of the advertiser and cannot be edited or deleted afterwards, so only upload what the user asked for. The source is a plain public https URL, or a small JPEG/PNG as base64 (never a presigned URL).
 - **Create and delete** (`ads.campaigns`, `ads.ad_groups`, `ads.ads`, `ads.targets` with `.create` / `.delete`; `ads.portfolios.create` and `.update`): see "Creating and Deleting Ads Entities".
 - **Seller listings** (`sp.listings.patch` and `delete` through `submit_mutation`; `put` over REST only) and **Multi-Channel Fulfillment** (`sp.fulfillment.cancel`): see the two sections below. Their permissions are per seller and marketplace.
@@ -210,6 +212,20 @@ eBay changes use the same `submit_mutation` flow and permissions. The request is
 - **`ebay.listings.mutation`** — create, revise, end or relist a listing, and change its price or quantity. `request.preview: true` shows what eBay would change, with nothing queued. Read the listing first (`ebay_listings`). A new listing can cost a fee, and a relisted item gets a new Item ID, so tell the user before you submit.
 - **`ebay.messages.mutation`** — reply to a buyer in an existing conversation, one reply per change.
 
+## Walmart Changes
+
+Walmart changes use the same `submit_mutation` flow and permissions. The request is `{walmart_account_id, items}`, and each item names an `entityType`, `entityId`, `operation` and `fields`. Call `describe(kind="operations", category="walmart")` for the operations and `describe(kind="operations", id=<operation>)` for what each one accepts.
+
+- **`walmart.items.feed`** — edit item content and attributes, set up new items, or add your offer to an existing item. Do not mix these kinds in one change.
+- **`walmart.items.mutation`** — retire one SKU. It cannot be undone, so confirm with the user first.
+- **`walmart.prices.mutation`** — set prices or promotions. To set base prices on more than 20 SKUs, use **`walmart.prices.feed`**; it does not take promotions.
+- **`walmart.inventory.mutation`** and **`walmart.inventory.feed`** — set stock quantities, for a few SKUs or in bulk.
+- **`walmart.lagtime.feed`** — set fulfillment lag time.
+- **`walmart.orders.mutation`** — acknowledge, ship, cancel or refund, one purchase order per change. Acknowledging, cancelling and refunding cannot be undone, and a refund moves money, so confirm the order and lines with the user first.
+- **`walmart.returns.mutation`** — refund a return, one return per change. It cannot be undone.
+
+If a Walmart cancel or refund ends with an unknown outcome, do not send it again: the money may have moved, so a person checks the order first. Walmart advertising, WFS inbound shipments and shipping labels are not included.
+
 ## Multi-Channel Fulfillment Cancel
 
 `sp.fulfillment.cancel` (with `submit_mutation`: the request names the seller, a `region` of `na`, `eu` or `fe`, and the `order_id`, and `describe(kind="operations", id="sp.fulfillment.cancel")` gives the exact shape; or `PUT /sp/fulfillment/outbound/2026-07-04/orders/{orderId}/cancel` on the REST API) cancels a Multi-Channel Fulfillment order.
@@ -243,7 +259,7 @@ To remove one, call `set_bp_data(section="preferences")` with that `key` and `va
 ## Security Reminders
 
 - **Never** include API keys, tokens, or `wpp_ak_*` secrets in `rationale`, `contextSnapshot`, or comments
-- Keep customer personal data (emails, phone numbers) out of submissions: the people who approve them may not hold the opt-in that let you read it
+- Keep customer personal data (emails, phone numbers) out of submissions: the people who approve them may not have access to personal data
 - Submissions are logged and visible to the account owner in the WisePPC webapp
 
 ## Production Environment
